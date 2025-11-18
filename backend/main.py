@@ -9,15 +9,27 @@ from conversations import insert_conversation
 from manager import ACCEPTABLE_FILE_TYPES
 from parsers import docx_parser, pdf_parser, excel_parser
 from fastapi import FastAPI, UploadFile, File, HTTPException
+import asyncio
 from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import uuid
 import os
 import tempfile
 from typing import Optional
 import json
+from memory import global_memory
 
 app = FastAPI(title="EasyRAG API", description="RAG Agent API", version="1.0.0")
+
+# 配置 CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # 前端开发服务器地址
+    allow_credentials=True,
+    allow_methods=["*"],  # 允许所有 HTTP 方法
+    allow_headers=["*"],  # 允许所有请求头
+)
 
 tools = [search_internet, search_knowledge_base]
 
@@ -35,6 +47,13 @@ class QuestionRequest(BaseModel):
 class SessionRequest(BaseModel):
     question: str
 
+def get_all_conversateions():
+    """获取所有对话记录（测试用）"""
+    return global_memory.get_all_conversations()
+
+def get_conversation_by_session(session_id: str):
+    """根据 session_id 获取对话记录（测试用）"""
+    return global_memory.get_by_session_id(session_id=session_id)
 
 def ask_agent(question: str, session_id: str):
     """流式生成问答输出。返回一个同步生成器，每次产出一个 JSON 行（bytes），格式为 NDJSON。
@@ -70,7 +89,9 @@ def ask_agent(question: str, session_id: str):
             yield (json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8")
         elif isinstance(chunk[0], ToolMessage):
             piece = chunk[0].content
-            obj = {"type": "tool", "content": piece}
+            # 获取工具名称
+            tool_name = getattr(chunk[0], 'name', 'unknown_tool')
+            obj = {"type": "tool", "content": piece, "tool_name": tool_name}
             yield (json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8")
 
     # 流结束后，把完整对话插入记忆
@@ -153,6 +174,8 @@ async def chat(request: QuestionRequest):
                 # 然后转发 ask_agent 的流
                 for chunk in ask_agent(request.question, new_session):
                     yield chunk
+                    # 强制刷新缓冲区，确保立即发送
+                    await asyncio.sleep(0)
 
             return StreamingResponse(stream_with_session(), media_type="application/x-ndjson")
     except Exception as e:
@@ -222,6 +245,67 @@ async def upload_file(file: UploadFile = File(...)):
 async def health_check():
     """健康检查"""
     return {"status": "ok"}
+
+
+@app.get("/api/conversations/all")
+async def get_all_conversations():
+    """获取所有对话记录"""
+    try:
+        # 从 Memory 获取分组的对话记录
+        # 格式: {session_id: [{'id': '...', 'content': {...}, 'timestamp': ...}, ...]}
+        grouped_conversations = get_all_conversateions()
+        
+        # 转换为前端期望的扁平列表格式
+        conversations = []
+        for session_id, convs in grouped_conversations.items():
+            for conv in convs:
+                conversations.append({
+                    "session_id": session_id,
+                    "user_message": conv['content']['user_message'],
+                    "ai_message": conv['content']['ai_message'],
+                    "timestamp": conv.get('timestamp')
+                })
+        
+        return {
+            "success": True,
+            "conversations": conversations
+        }
+    except Exception as e:
+        import traceback
+        traceback.print_exc()  # 打印完整的错误堆栈
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class SessionIdRequest(BaseModel):
+    session_id: str
+
+
+@app.post("/api/conversations/get")
+async def get_conversation_by_session_api(request: SessionIdRequest):
+    """根据 session_id 获取对话记录"""
+    try:
+        # 获取该会话的所有对话
+        # 格式: [{'id': '...', 'content': {...}, 'timestamp': ...}, ...]
+        convs = get_conversation_by_session(request.session_id)
+        
+        # 转换为前端期望的格式
+        conversations = []
+        for conv in convs:
+            conversations.append({
+                "user_message": conv['content']['user_message'],
+                "ai_message": conv['content']['ai_message'],
+                "timestamp": conv.get('timestamp')
+            })
+        
+        return {
+            "success": True,
+            "session_id": request.session_id,
+            "conversations": conversations
+        }
+    except Exception as e:
+        import traceback
+        traceback.print_exc()  # 打印完整的错误堆栈
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,12 @@
 from langchain_community.embeddings import FakeEmbeddings
+# from pymilvus.model.hybrid import BGEM3EmbeddingFunction
+
+# 初始化 embedding 函数
+# embedding_function = BGEM3EmbeddingFunction(
+#     model_name="BAAI/bge-m3",
+#     device='cpu',
+#     use_fp16=False,
+# )
 
 # 初始化 embedding 函数
 fakeEmbeddings = FakeEmbeddings(size=1024)
@@ -35,3 +43,13 @@ ACCEPTABLE_FILE_TYPES = [
     "docx",
     "xlsx",
 ]
+
+if __name__ == "__main__":
+    doc = "这是一个测试文档。"
+    query = "这是一个测试查询。"
+
+    # doc_vector = embedding_function.embed_documents([doc])
+    # query_vector = embedding_function.embed_query(query)
+
+    # print("文档向量：", doc_vector)
+    # print("查询向量：", query_vector)

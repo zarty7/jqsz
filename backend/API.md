@@ -7,6 +7,14 @@
 - **交互式文档**: `http://localhost:8000/docs` (Swagger UI)
 - **替代文档**: `http://localhost:8000/redoc` (ReDoc)
 
+## CORS 配置
+
+API 已配置 CORS 支持，允许以下来源访问：
+- `http://localhost:5173` (Vite 默认端口)
+- `http://localhost:3000` (React/Next.js 常用端口)
+
+所有 HTTP 方法和请求头均被允许。
+
 ---
 
 ## API 端点
@@ -295,6 +303,87 @@ fetch('http://localhost:8000/api/knowledge/upload', {
 
 ---
 
+### 5. 获取所有对话记录
+
+**端点**: `GET /api/conversations/all`
+
+**描述**: 获取系统中所有的对话记录（用于测试和管理）
+
+**请求示例**:
+```bash
+curl -X GET "http://localhost:8000/api/conversations/all"
+```
+
+**响应示例**:
+```json
+{
+  "success": true,
+  "conversations": [
+    {
+      "session_id": "b3416949-74b8-43db-bb3e-734549c908c1",
+      "user_message": "你好",
+      "ai_message": "你好！我是 AI 助手，很高兴为您服务。",
+      "timestamp": "2025-11-17T10:30:00"
+    },
+    {
+      "session_id": "b3416949-74b8-43db-bb3e-734549c908c1",
+      "user_message": "什么是机器学习？",
+      "ai_message": "机器学习是人工智能的一个分支...",
+      "timestamp": "2025-11-17T10:31:00"
+    }
+  ]
+}
+```
+
+---
+
+### 6. 根据会话ID获取对话记录
+
+**端点**: `POST /api/conversations/get`
+
+**描述**: 根据指定的 session_id 获取该会话的所有对话记录
+
+**请求体**:
+```json
+{
+  "session_id": "b3416949-74b8-43db-bb3e-734549c908c1"
+}
+```
+
+**参数说明**:
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| session_id | string | 是 | 会话的唯一标识符 |
+
+**请求示例**:
+```bash
+curl -X POST "http://localhost:8000/api/conversations/get" \
+  -H "Content-Type: application/json" \
+  -d '{"session_id": "b3416949-74b8-43db-bb3e-734549c908c1"}'
+```
+
+**响应示例**:
+```json
+{
+  "success": true,
+  "session_id": "b3416949-74b8-43db-bb3e-734549c908c1",
+  "conversations": [
+    {
+      "user_message": "你好",
+      "ai_message": "你好！我是 AI 助手，很高兴为您服务。",
+      "timestamp": "2025-11-17T10:30:00"
+    },
+    {
+      "user_message": "什么是机器学习？",
+      "ai_message": "机器学习是人工智能的一个分支...",
+      "timestamp": "2025-11-17T10:31:00"
+    }
+  ]
+}
+```
+
+---
+
 ## 错误响应
 
 所有 API 在发生错误时会返回标准的错误响应：
@@ -352,7 +441,19 @@ curl -X POST "http://localhost:8000/api/knowledge/upload" \
 # 4. 基于知识库进行问答
 curl -X POST "http://localhost:8000/api/chat" \
   -H "Content-Type: application/json" \
-  -d '{"question": "根据年度报告，去年的营收是多少？"}'
+  -d '{"question": "根据年度报告,去年的营收是多少？"}'
+```
+
+### 场景 3: 查询对话历史
+
+```bash
+# 1. 获取所有对话记录
+curl -X GET "http://localhost:8000/api/conversations/all"
+
+# 2. 获取特定会话的对话记录
+curl -X POST "http://localhost:8000/api/conversations/get" \
+  -H "Content-Type: application/json" \
+  -d '{"session_id": "b3416949-74b8-43db-bb3e-734549c908c1"}'
 ```
 
 ---

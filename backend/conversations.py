@@ -238,7 +238,7 @@ def get_conversations_by_session(session_id: str):
 
 if __name__ == "__main__":
     session_id = 'db5d7b7c-6bf4-4f43-97b2-5c36f5cab5da'
-    # create_conversations()
+    create_conversations()
     # insert_conversation(
     #     {
     #         "user_message": "介绍一下你自己。",
@@ -255,5 +255,5 @@ if __name__ == "__main__":
     # print(recent_convos)
     # all_convos = get_all_conversations()
     # print(all_convos)
-    session_convs = get_conversations_by_session(session_id=session_id)
-    print(session_convs)
+    # session_convs = get_conversations_by_session(session_id=session_id)
+    # print(session_convs)

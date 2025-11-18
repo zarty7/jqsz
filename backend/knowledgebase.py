@@ -129,11 +129,11 @@ def search_knowledge(query: str, top_k: int = 5):
 
 if __name__ == "__main__":
     # pass
-    # create_knowledgebase()
+    create_knowledgebase()
     # insert_knowledge({
     #     "content": "npl是自然语言处理的缩写，指计算机科学领域与人工智能领域中的一个重要分支，旨在实现计算机对人类语言的理解、解释和生成功能。",
     #     "source": "https://zh.wikipedia.org/wiki/ai"
     # })
 
-    res = search_knowledge("什么是NLP？", top_k=3)
-    print(res)
+    # res = search_knowledge("什么是NLP？", top_k=3)
+    # print(res)

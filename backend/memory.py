@@ -35,6 +35,11 @@ class Memory:
         # [{'content': {'user_message': '介绍一下你自己。', 'ai_message': '你好，小麦！我是 **Kimi**，一个由 **月之暗面科技有限公司（Moonshot AI）** 开发的 人工智能助手。我的目标是通过清晰、准确和有帮助的回答来协助你。我可以帮助 你解答各种问题，提供信息，或者协助你完成一些任务。我擅长中文和英文，并且 会尽力提供有用和准确的回答。很高兴认识你！有什么我可以帮你的吗？'}, 'id': '462014062345986303'}, {'content': {'user_message': '你好，我叫小麦', 'ai_message': '你好，小麦！很高兴认识你～有什么我可以帮你的吗？'}, ...]
         return search_conversations(query, session_id=session_id, top_k=top_k)
 
+    def get_all_conversations(self):
+        """Retrieve all conversations grouped by session_id."""
+        # 从数据库获取所有对话记录
+        return get_all_conversations()
+
 global_memory = Memory()  # Singleton instance of Memory
 
 

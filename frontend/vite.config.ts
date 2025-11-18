@@ -5,4 +5,16 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter(), tsconfigPaths()],
+  server: {
+    // 配置代理以静默处理 Chrome DevTools 请求
+    proxy: {
+      '/.well-known/appspecific/com.chrome.devtools.json': {
+        target: 'http://localhost:5173',
+        bypass: () => {
+          // 返回一个空的 JSON 响应，避免路由错误
+          return '{}';
+        },
+      },
+    },
+  },
 });

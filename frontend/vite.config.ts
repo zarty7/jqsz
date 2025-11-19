@@ -11,9 +11,15 @@ export default defineConfig({
       '/.well-known/appspecific/com.chrome.devtools.json': {
         target: 'http://localhost:5173',
         bypass: () => {
-          // 返回一个空的 JSON 响应，避免路由错误
+          // 返回一个空的 JSON 响应,避免路由错误
           return '{}';
         },
+      },
+      // 将 /api 请求代理到后端服务器
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+        secure: false,
       },
     },
   },

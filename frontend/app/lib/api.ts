@@ -1,6 +1,10 @@
 // API 客户端 - 处理与后端的通信
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// 在浏览器环境中，使用相对于当前域名的 /api 路径（通过 Nginx 代理）
+// 或者使用环境变量配置的完整 URL
+const API_BASE_URL = typeof window !== 'undefined' 
+  ? (import.meta.env.VITE_API_URL || window.location.origin.replace(':3000', ':8000'))
+  : 'http://localhost:8000';
 
 export interface ToolCallData {
   toolName: string;
@@ -113,6 +117,7 @@ export async function uploadFile(file: File): Promise<{
   message: string;
   ids?: string[];
   file_path?: string;
+  file_size_mb?: number;
 }> {
   const formData = new FormData();
   formData.append('file', file);

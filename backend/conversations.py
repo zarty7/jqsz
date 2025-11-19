@@ -1,6 +1,6 @@
 from pymilvus import DataType
 import json
-from manager import milvus_client, fakeEmbeddings
+from manager import milvus_client, embedding_model
 from uuid import uuid4
 
 def create_conversations():
@@ -86,7 +86,9 @@ def insert_conversation(conversation: dict, session_id: str):
         conversation: 对话内容，格式为 {"user_message": "...", "ai_message": "..."}
         session_id: 会话ID
     """
-    vector = fakeEmbeddings.embed_documents([conversation])[0]
+    # 将对话字典转换为字符串用于编码
+    conversation_text = json.dumps(conversation, ensure_ascii=False)
+    vector = embedding_model.encode([conversation_text])['dense_vecs'][0]
     
     from datetime import datetime
 
@@ -117,7 +119,7 @@ def insert_conversations(conversations: list, session_id: str):
 
 
 def search_conversations(query: str, session_id: str, top_k: int = 5):
-    query_vector = fakeEmbeddings.embed_documents([query])[0]
+    query_vector = embedding_model.encode([query])['dense_vecs'][0]
     # 使用范围搜索
     # 默认度量类型COSINE
     res = milvus_client.search(

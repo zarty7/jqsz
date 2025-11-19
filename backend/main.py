@@ -7,7 +7,7 @@ from string import Template
 from memory import global_memory
 from conversations import insert_conversation
 from manager import ACCEPTABLE_FILE_TYPES
-from parsers import docx_parser, pdf_parser, excel_parser
+from parsers import docx_parser, pdf_parser, excel_parser, pptx_parser, standard_parser
 from fastapi import FastAPI, UploadFile, File, HTTPException
 import asyncio
 from fastapi.responses import StreamingResponse
@@ -129,14 +129,12 @@ def start_new_session(question: str) -> dict:
 def push_file_to_kb(file_path: str, file_type: str, source: str = None) -> dict:
     """将文件推送到知识库"""
     try:
-        if file_type == "docx":
-            ids = docx_parser.insert_chunks_to_kb(file_path, source=source)
-        elif file_type == "pdf":
-            ids = pdf_parser.insert_chunks_to_kb(file_path, source=source)
-        elif file_type == "xlsx":
-            ids = excel_parser.insert_chunks_to_kb(file_path, source=source)
-        else:
+        parser = ACCEPTABLE_FILE_TYPES.get(file_type)
+        if not parser:
             raise ValueError(f"不支持的文件类型: {file_type}")
+        
+        # 调用对应 parser 的 insert_chunks_to_kb 方法
+        ids = parser.insert_chunks_to_kb(file_path, source=source)
         
         return {
             "success": True,
@@ -196,8 +194,9 @@ async def create_session(request: SessionRequest):
 async def upload_file(file: UploadFile = File(...)):
     """
     上传文件到知识库
-    支持的文件类型: pdf, docx, xlsx
+    支持的文件类型: pdf, docx, xlsx, pptx, txt, md
     文件将被保存到 ./files/{文件类型}/ 目录下
+    文件大小限制: 最大 20MB
     """
     # 检查文件类型
     file_ext = file.filename.split('.')[-1].lower()
@@ -205,6 +204,16 @@ async def upload_file(file: UploadFile = File(...)):
         raise HTTPException(
             status_code=400,
             detail=f"不支持的文件类型: {file_ext}. 支持的类型: {', '.join(ACCEPTABLE_FILE_TYPES)}"
+        )
+    
+    # 读取文件内容并检查大小
+    content = await file.read()
+    file_size_mb = len(content) / (1024 * 1024)  # 转换为 MB
+    
+    if file_size_mb > 20:
+        raise HTTPException(
+            status_code=400,
+            detail=f"文件过大: {file_size_mb:.2f}MB. 最大允许 20MB"
         )
     
     # 创建目标目录
@@ -219,7 +228,6 @@ async def upload_file(file: UploadFile = File(...)):
     
     try:
         # 保存文件
-        content = await file.read()
         with open(file_path, "wb") as f:
             f.write(content)
         
@@ -228,12 +236,16 @@ async def upload_file(file: UploadFile = File(...)):
         
         if result["success"]:
             result["file_path"] = file_path
+            result["file_size_mb"] = round(file_size_mb, 2)
             return result
         else:
             # 如果处理失败，删除文件
             if os.path.exists(file_path):
                 os.unlink(file_path)
             raise HTTPException(status_code=500, detail=result["message"])
+    except HTTPException:
+        # 重新抛出 HTTP 异常
+        raise
     except Exception as e:
         # 确保删除文件
         if os.path.exists(file_path):

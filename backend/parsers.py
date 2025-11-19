@@ -3,6 +3,7 @@ from docx import Document
 import docx
 import pandas
 from knowledgebase import insert_knowledge
+from pptx import Presentation
 
 class docx_parser:
     @staticmethod
@@ -12,24 +13,32 @@ class docx_parser:
         paras = [para.text for para in doc.paragraphs if para.text.strip() != '']
         # 读取表格并转换为 Markdown 格式
         tables = []
-        for table in doc.tables:
-            markdown_table = docx_parser._table_to_markdown(table)
-            tables.append(markdown_table)
+        for idx, table in enumerate(doc.tables, start=1):
+            markdown_table, headers = docx_parser._table_to_markdown(table, table_index=idx)
+            tables.append((markdown_table, headers))
 
         return {
             "paragraphs": paras,
-            "tables": tables
+            "tables": tables  # [(table1, headers1), (table2, headers2), ...]
         }
 
     @staticmethod
-    def _table_to_markdown(table) -> str:
-        """将 Word 表格转换为 Markdown 格式的字符串"""
+    def _table_to_markdown(table, table_index: int = None) -> tuple:
+        """将 Word 表格转换为 Markdown 格式的字符串，并返回表头
+        
+        Returns:
+            tuple: (markdown_table, headers) - Markdown 表格字符串和表头列表
+        """
         markdown_lines = []
+        
+        # 添加表格标题
+        if table_index is not None:
+            markdown_lines.append(f"**表格 {table_index}**\n")
         
         # 获取表格的行数和列数
         rows = table.rows
         if len(rows) == 0:
-            return ""
+            return ("", [])
         
         # 处理表头（第一行）
         header_cells = [cell.text.strip() for cell in rows[0].cells]
@@ -44,25 +53,35 @@ class docx_parser:
             row_cells = [cell.text.strip() for cell in row.cells]
             markdown_lines.append("| " + " | ".join(row_cells) + " |")
         
-        return "\n".join(markdown_lines)
+        return ("\n".join(markdown_lines), header_cells)
     
     @staticmethod
     def split_document(file_path: str, chunk_size: int = 300, chunk_overlap: int = 100):
+        import os
         document = docx_parser.word_text_analysis(file_path)
-
-        # 将字典内容合并为文本字符串
-        text_content = "\n\n".join(document["paragraphs"])
-        if document["tables"]:
-            text_content += "\n\n" + "\n\n".join(document["tables"])
-
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=chunk_size, 
-            chunk_overlap=chunk_overlap
-        )
-        texts = text_splitter.split_text(text_content)
-        # for i, text in enumerate(texts):
-        #     print(f"--- 第 {i+1} 段 ---")
-        #     print(text)
+        filename = os.path.basename(file_path)
+        texts = []
+        
+        # 处理段落文本：切分并添加文档标识
+        if document["paragraphs"]:
+            text_content = "\n\n".join(document["paragraphs"])
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=chunk_size, 
+                chunk_overlap=chunk_overlap
+            )
+            text_chunks = text_splitter.split_text(text_content)
+            
+            for idx, chunk in enumerate(text_chunks, start=1):
+                # 为每个文本分块添加标识
+                chunk_with_context = f"**文档**: {filename}\n**内容分块**: {idx}/{len(text_chunks)}\n\n{chunk}"
+                texts.append(chunk_with_context)
+        
+        # 处理表格：作为完整块，带上表头信息
+        for table_content, headers in document["tables"]:
+            # 添加文档信息和表头信息
+            header_info = f"**表头**: {', '.join(headers)}" if headers else ""
+            table_with_context = f"**文档**: {filename}\n{header_info}\n\n{table_content}"
+            texts.append(table_with_context)
         
         return texts
     
@@ -114,7 +133,7 @@ class pdf_parser:
         tables = []
         
         with pdfplumber.open(file_path) as pdf:
-            for page in pdf.pages:
+            for page_num, page in enumerate(pdf.pages, start=1):
                 # 提取文本
                 text = page.extract_text()
                 if text and text.strip():
@@ -122,23 +141,31 @@ class pdf_parser:
                 
                 # 提取表格并转换为 Markdown
                 page_tables = page.extract_tables()
-                for table in page_tables:
+                for table_idx, table in enumerate(page_tables, start=1):
                     if table:
-                        markdown_table = pdf_parser._table_to_markdown(table)
-                        tables.append(markdown_table)
+                        markdown_table, headers = pdf_parser._table_to_markdown(table, page_num=page_num, table_index=table_idx)
+                        tables.append((markdown_table, headers))
         
         return {
             "paragraphs": paragraphs,
-            "tables": tables
+            "tables": tables  # [(table1, headers1), (table2, headers2), ...]
         }
     
     @staticmethod
-    def _table_to_markdown(table: list) -> str:
-        """将 PDF 表格（二维列表）转换为 Markdown 格式的字符串"""
+    def _table_to_markdown(table: list, page_num: int = None, table_index: int = None) -> tuple:
+        """将 PDF 表格（二维列表）转换为 Markdown 格式的字符串，并返回表头
+        
+        Returns:
+            tuple: (markdown_table, headers) - Markdown 表格字符串和表头列表
+        """
         if not table or len(table) == 0:
-            return ""
+            return ("", [])
         
         markdown_lines = []
+        
+        # 添加表格标题
+        if page_num is not None and table_index is not None:
+            markdown_lines.append(f"**第 {page_num} 页 - 表格 {table_index}**\n")
         
         # 处理表头（第一行）
         header_cells = [str(cell).strip() if cell else "" for cell in table[0]]
@@ -153,7 +180,7 @@ class pdf_parser:
             row_cells = [str(cell).strip() if cell else "" for cell in row]
             markdown_lines.append("| " + " | ".join(row_cells) + " |")
         
-        return "\n".join(markdown_lines)
+        return ("\n".join(markdown_lines), header_cells)
     
     @staticmethod
     def split_document(file_path: str, chunk_size: int = 300, chunk_overlap: int = 100):
@@ -168,18 +195,31 @@ class pdf_parser:
         Returns:
             list: 分割后的文本块列表
         """
+        import os
         document = pdf_parser.pdf_text_analysis(file_path)
+        filename = os.path.basename(file_path)
+        texts = []
         
-        # 将字典内容合并为文本字符串
-        text_content = "\n\n".join(document["paragraphs"])
-        if document["tables"]:
-            text_content += "\n\n" + "\n\n".join(document["tables"])
+        # 处理段落文本：切分并添加文档标识
+        if document["paragraphs"]:
+            text_content = "\n\n".join(document["paragraphs"])
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap
+            )
+            text_chunks = text_splitter.split_text(text_content)
+            
+            for idx, chunk in enumerate(text_chunks, start=1):
+                # 为每个文本分块添加标识
+                chunk_with_context = f"**文档**: {filename}\n**内容分块**: {idx}/{len(text_chunks)}\n\n{chunk}"
+                texts.append(chunk_with_context)
         
-        text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=chunk_size,
-            chunk_overlap=chunk_overlap
-        )
-        texts = text_splitter.split_text(text_content)
+        # 处理表格：作为完整块，带上表头信息
+        for table_content, headers in document["tables"]:
+            # 添加文档信息和表头信息
+            header_info = f"**表头**: {', '.join(headers)}" if headers else ""
+            table_with_context = f"**文档**: {filename}\n{header_info}\n\n{table_content}"
+            texts.append(table_with_context)
         
         return texts
     
@@ -345,6 +385,216 @@ class excel_parser:
         
         print(f"成功插入 {len(ids)} 条知识到知识库")
         return ids
+    
+
+class standard_parser:
+    @staticmethod
+    def split_document(file_path: str, chunk_size: int = 300, chunk_overlap: int = 100):
+        """
+        解析并分割标准文本文件（如 TXT、MD）
+        
+        Args:
+            file_path: 文本文件路径
+            chunk_size: 分块大小
+            chunk_overlap: 分块重叠大小
+            
+        Returns:
+            list: 分割后的文本块列表
+        """
+        import os
+        filename = os.path.basename(file_path)
+        
+        with open(file_path, 'r', encoding='utf-8') as f:
+            text_content = f.read()
+        
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap
+        )
+        text_chunks = text_splitter.split_text(text_content)
+        
+        # 为每个分块添加文档标识
+        texts = []
+        for idx, chunk in enumerate(text_chunks, start=1):
+            chunk_with_context = f"**文档**: {filename}\n**内容分块**: {idx}/{len(text_chunks)}\n\n{chunk}"
+            texts.append(chunk_with_context)
+        
+        return texts
+    
+    @staticmethod
+    def insert_chunks_to_kb(file_path: str, source: str = None, chunk_size: int = 300, chunk_overlap: int = 100):
+        """
+        将标准文本文件切分后插入到知识库
+        
+        Args:
+            file_path: 文本文件路径
+            source: 知识来源，默认为文件路径
+            chunk_size: 分块大小
+            chunk_overlap: 分块重叠大小
+            
+        Returns:
+            list: 插入的知识ID列表
+        """
+        if source is None:
+            source = file_path
+        
+        texts = standard_parser.split_document(file_path, chunk_size, chunk_overlap)
+        ids = []
+        
+        for text in texts:
+            knowledge_id = insert_knowledge({
+                "content": text,
+                "source": source
+            })
+            ids.append(knowledge_id)
+        
+        print(f"成功插入 {len(ids)} 条知识到知识库")
+        return ids
+
+
+class pptx_parser:
+    @staticmethod
+    def pptx_text_analysis(file_path: str) -> dict:
+        """
+        解析 PowerPoint 文件，提取文本和表格
+        
+        Args:
+            file_path: PPTX 文件路径
+            
+        Returns:
+            dict: 包含幻灯片内容和表格的字典
+        """
+        prs = Presentation(file_path)
+        slides_content = []
+        tables = []
+        
+        for slide_idx, slide in enumerate(prs.slides, start=1):
+            slide_text = []
+            table_count = 0
+            
+            # 提取幻灯片标题和内容
+            for shape in slide.shapes:
+                # 提取文本框内容
+                if hasattr(shape, "text") and shape.text.strip():
+                    slide_text.append(shape.text.strip())
+                
+                # 提取表格并转换为 Markdown
+                if shape.has_table:
+                    table_count += 1
+                    markdown_table, headers = pptx_parser._table_to_markdown(shape.table, slide_num=slide_idx, table_index=table_count)
+                    tables.append((markdown_table, headers))
+            
+            if slide_text:
+                slides_content.append(f"### 幻灯片 {slide_idx}\n" + "\n".join(slide_text))
+        
+        return {
+            "slides": slides_content,
+            "tables": tables  # [(table1, headers1), (table2, headers2), ...]
+        }
+    
+    @staticmethod
+    def _table_to_markdown(table, slide_num: int = None, table_index: int = None) -> tuple:
+        """将 PowerPoint 表格转换为 Markdown 格式的字符串，并返回表头
+        
+        Returns:
+            tuple: (markdown_table, headers) - Markdown 表格字符串和表头列表
+        """
+        markdown_lines = []
+        
+        # 添加表格标题
+        if slide_num is not None and table_index is not None:
+            markdown_lines.append(f"**幻灯片 {slide_num} - 表格 {table_index}**\n")
+        
+        # 获取表格的行
+        rows = list(table.rows)  # 转换为列表以支持切片
+        if len(rows) == 0:
+            return ("", [])
+        
+        # 处理表头（第一行）
+        header_cells = [cell.text.strip() for cell in rows[0].cells]
+        markdown_lines.append("| " + " | ".join(header_cells) + " |")
+        
+        # 添加分隔线
+        separator = "| " + " | ".join(["---"] * len(header_cells)) + " |"
+        markdown_lines.append(separator)
+        
+        # 处理数据行（从第二行开始）
+        for row in rows[1:]:
+            row_cells = [cell.text.strip() for cell in row.cells]
+            markdown_lines.append("| " + " | ".join(row_cells) + " |")
+        
+        return ("\n".join(markdown_lines), header_cells)
+    
+    @staticmethod
+    def split_document(file_path: str, chunk_size: int = 300, chunk_overlap: int = 100):
+        """
+        解析并分割 PowerPoint 文档
+        
+        Args:
+            file_path: PPTX 文件路径
+            chunk_size: 分块大小
+            chunk_overlap: 分块重叠大小
+            
+        Returns:
+            list: 分割后的文本块列表
+        """
+        import os
+        document = pptx_parser.pptx_text_analysis(file_path)
+        filename = os.path.basename(file_path)
+        texts = []
+        
+        # 处理幻灯片内容：切分并添加文档标识
+        if document["slides"]:
+            text_content = "\n\n".join(document["slides"])
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap
+            )
+            text_chunks = text_splitter.split_text(text_content)
+            
+            for idx, chunk in enumerate(text_chunks, start=1):
+                # 为每个内容分块添加标识
+                chunk_with_context = f"**文档**: {filename}\n**内容分块**: {idx}/{len(text_chunks)}\n\n{chunk}"
+                texts.append(chunk_with_context)
+        
+        # 处理表格：作为完整块，带上表头信息
+        for table_content, headers in document["tables"]:
+            # 添加文档信息和表头信息
+            header_info = f"**表头**: {', '.join(headers)}" if headers else ""
+            table_with_context = f"**文档**: {filename}\n{header_info}\n\n{table_content}"
+            texts.append(table_with_context)
+        
+        return texts
+    
+    @staticmethod
+    def insert_chunks_to_kb(file_path: str, source: str = None, chunk_size: int = 300, chunk_overlap: int = 100):
+        """
+        将 PowerPoint 文档切分后插入到知识库
+        
+        Args:
+            file_path: PPTX 文件路径
+            source: 知识来源，默认为文件路径
+            chunk_size: 分块大小
+            chunk_overlap: 分块重叠大小
+            
+        Returns:
+            list: 插入的知识ID列表
+        """
+        if source is None:
+            source = file_path
+        
+        texts = pptx_parser.split_document(file_path, chunk_size, chunk_overlap)
+        ids = []
+        
+        for text in texts:
+            knowledge_id = insert_knowledge({
+                "content": text,
+                "source": source
+            })
+            ids.append(knowledge_id)
+        
+        print(f"成功插入 {len(ids)} 条知识到知识库")
+        return ids
 
 
 if __name__ == "__main__":
@@ -354,10 +604,9 @@ if __name__ == "__main__":
     #     print(f"--- 第 {i+1} 段 ---")
     #     print(text)
 
-    # pdf_texts = pdf_parser.split_document("./files/pdf1.pdf")
-    # for i, text in enumerate(pdf_texts):
-    #     print(f"--- 第 {i+1} 段 ---")
-    #     print(text)
+    # pdf_texts = pdf_parser.split_document("C:\\Users\\linmu\\Desktop\\杂项\\rag测试文件\\【1】23级专业分流分班情况表（20241217公示版）.pdf")
+    # for i in range(10):
+    #     print(pdf_texts[i])
 
     # excel_texts = excel_parser.split_document("./files/excel1.xlsx", chunk_rows=5)
     # for i, text in enumerate(excel_texts):
@@ -366,4 +615,5 @@ if __name__ == "__main__":
 
     # ids = docx_parser.insert_chunks_to_kb("./files/word1.docx")
 
-    ids = pdf_parser.insert_chunks_to_kb("./files/pdf1.pdf")
+    # ids = pdf_parser.insert_chunks_to_kb("./files/pdf1.pdf")
+    pass

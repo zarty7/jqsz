@@ -16,6 +16,7 @@ export default function Upload() {
     success: boolean;
     message: string;
     file_path?: string;
+    file_size_mb?: number;
   } | null>(null);
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -46,6 +47,27 @@ export default function Upload() {
   };
 
   const handleUpload = async (file: File) => {
+    // 验证文件大小（20MB = 20 * 1024 * 1024 bytes）
+    const maxSize = 20 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setUploadResult({
+        success: false,
+        message: `文件过大: ${(file.size / 1024 / 1024).toFixed(2)}MB. 最大允许 20MB`,
+      });
+      return;
+    }
+
+    // 验证文件类型
+    const allowedExtensions = ['.pdf', '.docx', '.xlsx', '.pptx', '.txt', '.md'];
+    const fileExtension = '.' + file.name.split('.').pop()?.toLowerCase();
+    if (!allowedExtensions.includes(fileExtension)) {
+      setUploadResult({
+        success: false,
+        message: `不支持的文件类型: ${fileExtension}. 支持的类型: ${allowedExtensions.join(', ')}`,
+      });
+      return;
+    }
+
     setIsUploading(true);
     setUploadResult(null);
 
@@ -99,13 +121,13 @@ export default function Upload() {
               {isDragging ? '松开上传文件' : '拖拽文件到这里上传'}
             </h2>
             <p className="text-gray-400 mb-6">
-              支持 PDF、Word (docx)、Excel (xlsx) 格式
+              支持 PDF、Word、Excel、PowerPoint、文本、Markdown 格式
             </p>
 
             <label className="inline-block">
               <input
                 type="file"
-                accept=".pdf,.docx,.xlsx"
+                accept=".pdf,.docx,.xlsx,.pptx,.txt,.md"
                 onChange={handleFileSelect}
                 disabled={isUploading}
                 className="hidden"
@@ -157,8 +179,13 @@ export default function Upload() {
                     {uploadResult.message}
                   </p>
                   {uploadResult.file_path && (
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-400 mb-1">
                       文件路径: {uploadResult.file_path}
+                    </p>
+                  )}
+                  {uploadResult.file_size_mb && (
+                    <p className="text-xs text-gray-400">
+                      文件大小: {uploadResult.file_size_mb.toFixed(2)} MB
                     </p>
                   )}
                 </div>
@@ -175,7 +202,7 @@ export default function Upload() {
             <ul className="space-y-2 text-sm text-gray-300">
               <li className="flex items-start gap-2">
                 <span className="text-blue-400">•</span>
-                <span>支持的文件格式：PDF (.pdf)、Word (.docx)、Excel (.xlsx)</span>
+                <span>支持的文件格式：PDF (.pdf)、Word (.docx)、Excel (.xlsx)、PowerPoint (.pptx)、文本 (.txt)、Markdown (.md)</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-blue-400">•</span>
@@ -187,7 +214,7 @@ export default function Upload() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-blue-400">•</span>
-                <span>建议单个文件大小不超过 50MB</span>
+                <span>单个文件大小限制：最大 20MB</span>
               </li>
             </ul>
           </div>

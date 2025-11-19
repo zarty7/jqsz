@@ -1,6 +1,6 @@
 from pymilvus import DataType
 import json
-from manager import milvus_client, fakeEmbeddings
+from manager import milvus_client, embedding_model
 from uuid import uuid4
 
 def create_knowledgebase():
@@ -77,7 +77,7 @@ def insert_knowledge(knowledge: dict):
         "source": "知识来源"
     }
     """
-    vector = fakeEmbeddings.embed_documents([knowledge["content"]])[0]
+    vector = embedding_model.encode([knowledge["content"]])['dense_vecs'][0]
 
     from datetime import datetime
 
@@ -100,7 +100,7 @@ def insert_knowledge(knowledge: dict):
 
 
 def search_knowledge(query: str, top_k: int = 5):
-    query_vector = fakeEmbeddings.embed_documents([query])[0]
+    query_vector = embedding_model.encode([query])['dense_vecs'][0]
     res = milvus_client.search(
         collection_name="knowledgebase",
         data=[query_vector],

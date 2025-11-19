@@ -7,6 +7,10 @@ dist/
 build/
 *.exe
 
+# Docker volumes and data
+backend/files/
+!backend/files/.gitkeep
+
 # Logs
 logs
 *.log
@@ -37,3 +41,14 @@ coverage
 *.sw?
 
 *.tsbuildinfo
+
+# Python
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+
+# Docker
+.dockerignore

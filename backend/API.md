@@ -229,6 +229,8 @@ curl -X POST "http://localhost:8000/api/session/new" \
 
 **描述**: 上传文档文件，系统会自动解析并将内容存储到知识库中
 
+**文件大小限制**: 最大 20MB
+
 **请求类型**: `multipart/form-data`
 
 **参数说明**:
@@ -240,11 +242,17 @@ curl -X POST "http://localhost:8000/api/session/new" \
 - PDF (`.pdf`)
 - Word 文档 (`.docx`)
 - Excel 表格 (`.xlsx`)
+- PowerPoint 演示文稿 (`.pptx`)
+- 纯文本文件 (`.txt`)
+- Markdown 文件 (`.md`)
 
 **文件存储位置**:
 - PDF 文件: `./files/pdf/{timestamp}_{filename}.pdf`
 - Word 文档: `./files/docx/{timestamp}_{filename}.docx`
 - Excel 文件: `./files/xlsx/{timestamp}_{filename}.xlsx`
+- PowerPoint 文件: `./files/pptx/{timestamp}_{filename}.pptx`
+- 文本文件: `./files/txt/{timestamp}_{filename}.txt`
+- Markdown 文件: `./files/md/{timestamp}_{filename}.md`
 
 **请求示例**:
 
@@ -290,14 +298,22 @@ fetch('http://localhost:8000/api/knowledge/upload', {
     "462014062345986302",
     ...
   ],
-  "file_path": "./files/pdf/1731744000000_document.pdf"
+  "file_path": "./files/pdf/1731744000000_document.pdf",
+  "file_size_mb": 2.45
 }
 ```
 
 失败（不支持的文件类型）：
 ```json
 {
-  "detail": "不支持的文件类型: txt. 支持的类型: pdf, docx, xlsx"
+  "detail": "不支持的文件类型: exe. 支持的类型: pdf, docx, xlsx, pptx, txt, md"
+}
+```
+
+失败（文件过大）：
+```json
+{
+  "detail": "文件过大: 25.67MB. 最大允许 20MB"
 }
 ```
 
@@ -398,7 +414,7 @@ curl -X POST "http://localhost:8000/api/conversations/get" \
 **常见错误码**:
 | 状态码 | 说明 |
 |--------|------|
-| 400 | 请求参数错误或不支持的文件类型 |
+| 400 | 请求参数错误、不支持的文件类型或文件过大（超过 20MB） |
 | 500 | 服务器内部错误 |
 
 ---
@@ -438,7 +454,15 @@ curl -X POST "http://localhost:8000/api/knowledge/upload" \
 curl -X POST "http://localhost:8000/api/knowledge/upload" \
   -F "file=@./data/sales_data.xlsx"
 
-# 4. 基于知识库进行问答
+# 4. 上传 PowerPoint 演示文稿
+curl -X POST "http://localhost:8000/api/knowledge/upload" \
+  -F "file=@./presentations/product_intro.pptx"
+
+# 5. 上传文本文件
+curl -X POST "http://localhost:8000/api/knowledge/upload" \
+  -F "file=@./notes/meeting_notes.txt"
+
+# 6. 基于知识库进行问答
 curl -X POST "http://localhost:8000/api/chat" \
   -H "Content-Type: application/json" \
   -d '{"question": "根据年度报告,去年的营收是多少？"}'
@@ -468,9 +492,10 @@ curl -X POST "http://localhost:8000/api/conversations/get" \
 ### 知识库
 - **向量检索**: 使用向量数据库 (Milvus) 进行语义搜索
 - **文档分块**: 智能分割长文档，保持语义完整性
-  - Word/PDF: 每块 300 字符，重叠 100 字符
+  - Word/PDF/TXT/MD: 每块 300 字符，重叠 100 字符
   - Excel: 每块 50 行数据，保留表头
-- **多格式支持**: PDF、Word、Excel 自动解析
+  - PowerPoint: 按幻灯片分块，保留结构
+- **多格式支持**: PDF、Word、Excel、PowerPoint、TXT、Markdown 自动解析
 
 ### Agent 能力
 - **互联网搜索**: 实时搜索最新信息 (DuckDuckGo)
@@ -516,6 +541,6 @@ MILVUS_DB_NAME=rag_db
 ## 性能建议
 
 1. **批量上传**: 如需上传多个文件，建议顺序上传而不是并发
-2. **文件大小**: 建议单个文件不超过 50MB
+2. **文件大小**: 单个文件不超过 20MB（硬性限制）
 3. **会话管理**: 定期清理不活跃的会话以节省内存
 4. **知识库优化**: 定期重建向量索引以提升检索速度

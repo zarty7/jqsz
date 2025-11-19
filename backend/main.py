@@ -5,7 +5,8 @@ from tools import search_internet, search_knowledge_base
 from prompt import system_prompt_template
 from string import Template
 from memory import global_memory
-from conversations import insert_conversation
+from conversations import insert_conversation, create_conversations
+from knowledgebase import create_knowledgebase
 from manager import ACCEPTABLE_FILE_TYPES
 from parsers import docx_parser, pdf_parser, excel_parser, pptx_parser, standard_parser
 from fastapi import FastAPI, UploadFile, File, HTTPException
@@ -30,6 +31,17 @@ app.add_middleware(
     allow_methods=["*"],  # 允许所有 HTTP 方法
     allow_headers=["*"],  # 允许所有请求头
 )
+
+# 初始化数据库集合
+@app.on_event("startup")
+async def startup_event():
+    """服务启动时初始化数据库集合"""
+    try:
+        create_conversations()
+        create_knowledgebase()
+        print("数据库集合初始化完成")
+    except Exception as e:
+        print(f"数据库集合初始化失败: {e}")
 
 tools = [search_internet, search_knowledge_base]
 

@@ -5,7 +5,10 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  NavLink,
+  useLocation,
 } from "react-router";
+import { AuthProvider, useAuth } from "@/lib/auth";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -41,8 +44,62 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+function AppShell() {
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    [
+      "px-3 py-2 rounded-md text-sm",
+      isActive ? "bg-gray-700 text-white" : "text-gray-300 hover:text-white hover:bg-gray-700",
+    ].join(" ");
+
+  const { pathname } = useLocation();
+  const { isAuthenticated, logout, user } = useAuth();
+
+  return (
+    <div className="min-h-screen bg-gray-900 text-gray-100">
+      {pathname !== "/login" && (
+      <header className="bg-gray-800 border-b border-gray-700">
+        <div className="mx-auto max-w-6xl px-6 py-3 flex items-center justify-between">
+          <a href="/" className="font-semibold text-white">EasyRAG</a>
+          <nav className="flex items-center gap-2">
+            <NavLink to="/workbench" className={linkClass} end>
+              工作台
+            </NavLink>
+            <NavLink to="/knowledge" className={linkClass} end>
+              知识库
+            </NavLink>
+            <NavLink to="/chat" className={linkClass} end>
+              对话
+            </NavLink>
+            <NavLink to="/upload" className={linkClass} end>
+              上传
+            </NavLink>
+            <NavLink to="/members" className={linkClass} end>
+              会员资料
+            </NavLink>
+            {isAuthenticated ? (
+              <button onClick={logout} className="px-3 py-2 rounded-md text-sm bg-gray-700 text-white">退出（{user?.name}）</button>
+            ) : (
+              <NavLink to="/login" className={linkClass} end>
+                登录
+              </NavLink>
+            )}
+          </nav>
+        </div>
+      </header>
+      )}
+      <main>
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
 export default function App() {
-  return <Outlet />;
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

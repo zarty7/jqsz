@@ -1,6 +1,6 @@
-# Welcome to React Router!
+# EasyRAG 前端说明
 
-A modern, production-ready template for building full-stack React applications using React Router.
+一个基于 React Router 文件路由 + Vite + TypeScript 的现代前端，已按领域特性进行轻量结构优化，便于扩展 RAG 能力与特性模块。
 
 [![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
 
@@ -13,6 +13,38 @@ A modern, production-ready template for building full-stack React applications u
 - 🔒 TypeScript by default
 - 🎉 TailwindCSS for styling
 - 📖 [React Router docs](https://reactrouter.com/)
+
+## 项目结构与约定
+
+```
+app/
+  root.tsx                 # 根布局与错误边界（React Router 文件路由约定）
+  routes/                  # 页面级路由文件（file-based routing）
+    home.tsx
+    chat.tsx
+    upload.tsx
+  features/                # 领域模块（Feature-first 组织）
+    chat/
+      components/
+        MarkdownMessage.tsx
+        ToolOutput.tsx
+  components/              # 可复用的跨模块 UI（保留原路径的兼容导出）
+    MarkdownMessage.tsx    # 转发到 features/chat/components/MarkdownMessage
+    ToolOutput.tsx         # 转发到 features/chat/components/ToolOutput
+  services/                # 业务服务层入口（API、SDK 等）
+    api.ts                 # 统一导出，兼容转发到 lib/api
+  lib/                     # 现有通用库（逐步迁移到 services）
+    api.ts
+  welcome/                 # 欢迎页素材
+react-router.config.ts     # React Router Dev 插件配置
+vite.config.ts             # Vite 配置
+```
+
+约定与说明：
+- 使用 `~` 路径别名指向 `app/`，例如 `import { sendChatMessage } from '~/services/api'`。
+- 页面级路由保持在 `app/routes`；领域相关的组件、hook、逻辑放入 `app/features/<feature>`。
+- `app/components` 只存放跨领域复用的通用 UI；为避免大改动，保留旧导入路径并在内部做转发导出。
+- 服务层统一从 `app/services` 暴露，逐步替换对 `app/lib` 的直接引用。
 
 ## Getting Started
 

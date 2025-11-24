@@ -1,8 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
+import { Navigate } from 'react-router';
+import { useAuth } from '@/lib/auth';
+import type { ReactNode } from 'react';
 import type { Route } from './+types/chat';
 import { sendChatMessage, type Message, getAllConversations, getConversationBySession, type Conversation } from '~/lib/api';
 import { MarkdownMessage } from '~/components/MarkdownMessage';
 import { ToolOutput } from '~/components/ToolOutput';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -12,6 +18,8 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Chat() {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -251,13 +259,10 @@ export default function Chat() {
         } bg-gray-800 border-r border-gray-700 transition-all duration-300 overflow-hidden flex flex-col`}
       >
         <div className="p-4 border-b border-gray-700">
-          <button
-            onClick={startNewChat}
-            className="w-full px-4 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
-          >
+          <Button onClick={startNewChat} className="w-full px-4 py-3 gap-2">
             <span className="text-xl">+</span>
             新建对话
-          </button>
+          </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
@@ -275,20 +280,21 @@ export default function Chat() {
           ) : (
             <div className="space-y-2">
               {uniqueSessions.map((session) => (
-                <button
+                <Button
                   key={session.sessionId}
+                  variant="ghost"
                   onClick={() => loadSessionConversations(session.sessionId)}
-                  className={`w-full text-left px-3 py-3 rounded-lg transition-colors ${
-                    sessionId === session.sessionId
-                      ? 'bg-gray-700 text-white'
-                      : 'hover:bg-gray-700/50 text-gray-300'
+                  className={`w-full justify-start text-left px-3 py-3 rounded-lg ${
+                    sessionId === session.sessionId ? 'bg-gray-700' : ''
                   }`}
                 >
-                  <p className="text-sm font-medium truncate">{session.lastMessage}</p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {session.sessionId.slice(0, 8)}...
-                  </p>
-                </button>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium truncate">{session.lastMessage}</p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {session.sessionId.slice(0, 8)}...
+                    </p>
+                  </div>
+                </Button>
               ))}
             </div>
           )}
@@ -338,19 +344,22 @@ export default function Chat() {
                 )}
               </div>
             </div>
-            <button
+            <Button
               onClick={loadAllConversations}
-              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-medium transition-colors"
+              variant="outline"
+              className="px-4 py-2"
               title="刷新对话列表"
             >
               🔄 刷新
-            </button>
+            </Button>
           </div>
         </header>
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-6 py-8">
-          <div className="max-w-4xl mx-auto space-y-6">
+          <div className="max-w-4xl mx-auto">
+            <Card>
+              <CardContent className="space-y-6">
             {messages.length === 0 && (
               <div className="text-center text-gray-400 mt-20">
                 <div className="text-6xl mb-4">💬</div>
@@ -399,7 +408,7 @@ export default function Chat() {
                             );
                             
                             // 分段显示
-                            const segments: JSX.Element[] = [];
+                            const segments: ReactNode[] = [];
                             let lastPosition = 0;
                             
                             sortedToolCalls.forEach((toolCall: any, idx: number) => {
@@ -451,6 +460,8 @@ export default function Chat() {
             })}
 
             <div ref={messagesEndRef} />
+              </CardContent>
+            </Card>
           </div>
         </div>
 
@@ -458,8 +469,8 @@ export default function Chat() {
         <div className="bg-gray-800 border-t border-gray-700 px-6 py-4">
           <div className="max-w-4xl mx-auto">
             <div className="flex items-end gap-3">
-              <div className="flex-1 bg-gray-700 rounded-2xl px-4 py-2 focus-within:ring-2 focus-within:ring-blue-500">
-                <textarea
+              <div className="flex-1 bg-gray-700 rounded-2xl px-0 py-0 focus-within:ring-2 focus-within:ring-blue-500">
+                <Textarea
                   ref={textareaRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -467,13 +478,13 @@ export default function Chat() {
                   placeholder="输入消息... (Enter 发送, Shift+Enter 换行)"
                   disabled={isLoading}
                   rows={1}
-                  className="w-full bg-transparent text-gray-100 placeholder-gray-400 resize-none outline-none max-h-40"
+                  className="border-0"
                 />
               </div>
-              <button
+              <Button
                 onClick={handleSend}
                 disabled={isLoading || !input.trim()}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 disabled:cursor-not-allowed rounded-2xl font-medium transition-colors"
+                className="px-6 py-3 rounded-2xl"
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
@@ -483,7 +494,7 @@ export default function Chat() {
                 ) : (
                   '发送'
                 )}
-              </button>
+              </Button>
             </div>
             <p className="text-xs text-gray-500 mt-2 text-center">
               AI 可能会产生不准确的信息。请核实重要信息。
